@@ -16,6 +16,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.messages.R
 import org.fossify.messages.adapters.ArchivedConversationsAdapter
 import org.fossify.messages.databinding.ActivityArchivedConversationsBinding
+import org.fossify.messages.extensions.applyTelephonyUnreadCounts
 import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.conversationsDB
 import org.fossify.messages.extensions.removeAllArchivedConversations
@@ -77,7 +78,7 @@ class ArchivedConversationsActivity : SimpleActivity() {
     private fun loadArchivedConversations() {
         ensureBackgroundThread {
             val conversations = try {
-                conversationsDB.getAllArchived().toMutableList() as ArrayList<Conversation>
+                applyTelephonyUnreadCounts(conversationsDB.getAllArchived())
             } catch (e: Exception) {
                 ArrayList()
             }

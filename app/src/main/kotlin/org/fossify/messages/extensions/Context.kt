@@ -348,6 +348,22 @@ fun Context.getUnreadCountsByThread(): Map<Long, Int> {
     return result
 }
 
+fun Context.applyTelephonyUnreadCounts(
+    conversations: List<Conversation>
+): ArrayList<Conversation> {
+    val unreadMap = getUnreadCountsByThread()
+    return ArrayList(
+        conversations.map { conversation ->
+            val count = unreadMap[conversation.threadId] ?: 0
+            if (conversation.unreadCount == count) {
+                conversation
+            } else {
+                conversation.copy(unreadCount = count)
+            }
+        }
+    )
+}
+
 fun Context.getConversations(
     threadId: Long? = null,
     privateContacts: ArrayList<SimpleContact> = ArrayList(),

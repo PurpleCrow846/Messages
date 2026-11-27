@@ -10,6 +10,9 @@
     <dimen name="pin_icon_size">15dp</dimen>
     <dimen name="vcard_property_start_margin">64dp</dimen>
     <dimen name="small_icon_size">20dp</dimen>
+    <dimen name="unread_badge_min_size">22dp</dimen>
+    <dimen name="unread_badge_horizontal_padding">6dp</dimen>
+    <dimen name="unread_badge_text_size">11sp</dimen>
     <dimen name="medium_icon_size">36dp</dimen>
     <dimen name="attachment_button_height">96dp</dimen>
     <dimen name="attachment_button_width">90dp</dimen>

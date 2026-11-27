@@ -114,6 +114,7 @@ class SettingsActivity : SimpleActivity() {
         setupKeepConversationsArchived()
         setupLockScreenVisibility()
         setupMMSFileSizeLimit()
+        setupAutoDownloadMedia()
         setupUseRecycleBin()
         setupEmptyRecycleBin()
         setupAppPasswordProtection()
@@ -131,6 +132,7 @@ class SettingsActivity : SimpleActivity() {
             binding.settingsColorCustomizationSectionLabel,
             binding.settingsGeneralSettingsLabel,
             binding.settingsOutgoingMessagesLabel,
+            binding.settingsMediaLabel,
             binding.settingsNotificationsLabel,
             binding.settingsArchivedMessagesLabel,
             binding.settingsRecycleBinLabel,
@@ -345,6 +347,14 @@ class SettingsActivity : SimpleActivity() {
                 config.mmsFileSizeLimit = it as Long
                 settingsMmsFileSizeLimit.text = getMMSFileLimitText()
             }
+        }
+    }
+
+    private fun setupAutoDownloadMedia() = binding.apply {
+        settingsAutoDownloadMedia.isChecked = config.autoDownloadMedia
+        settingsAutoDownloadMediaHolder.setOnClickListener {
+            settingsAutoDownloadMedia.toggle()
+            config.autoDownloadMedia = settingsAutoDownloadMedia.isChecked
         }
     }
 

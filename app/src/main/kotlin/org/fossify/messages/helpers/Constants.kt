@@ -48,6 +48,12 @@ const val IS_ARCHIVE_AVAILABLE = "is_archive_available"
 const val CUSTOM_NOTIFICATIONS = "custom_notifications"
 const val IS_LAUNCHED_FROM_SHORTCUT = "is_launched_from_shortcut"
 const val KEEP_CONVERSATIONS_ARCHIVED = "keep_conversations_archived"
+const val AUTO_DOWNLOAD_MEDIA = "auto_download_media"
+const val AUTO_DOWNLOAD_MEDIA_THREAD_PREFIX = "auto_download_media_thread_"
+const val SAVED_AUTO_DOWNLOAD_ATTACHMENT_KEYS = "saved_auto_download_attachment_keys"
+const val AUTO_DOWNLOAD_THREAD_FOLLOW_GLOBAL = 0
+const val AUTO_DOWNLOAD_THREAD_ALWAYS = 1
+const val AUTO_DOWNLOAD_THREAD_NEVER = 2
 
 private const val PATH = "org.fossify.org.fossify.messages.action."
 const val MARK_AS_READ = PATH + "mark_as_read"

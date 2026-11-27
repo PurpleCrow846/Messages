@@ -176,6 +176,7 @@ import org.fossify.messages.helpers.THREAD_ID
 import org.fossify.messages.helpers.THREAD_NUMBER
 import org.fossify.messages.helpers.THREAD_TEXT
 import org.fossify.messages.helpers.THREAD_TITLE
+import org.fossify.messages.helpers.ThreadScrollHelper
 import org.fossify.messages.helpers.generateRandomId
 import org.fossify.messages.helpers.refreshConversations
 import org.fossify.messages.helpers.refreshMessages
@@ -221,6 +222,7 @@ class ThreadActivity : SimpleActivity() {
     private var isJumpingToMessage = false
     private var isRecycleBin = false
     private var isLaunchedFromShortcut = false
+    private var threadScrollSnapshot: ThreadScrollHelper.Snapshot? = null
 
     private var isScheduledMessage: Boolean = false
     private var isGroupMessageConfirmationVisible = false
@@ -606,18 +608,31 @@ class ThreadActivity : SimpleActivity() {
 
     private fun setupAdapter() {
         val latestThreadItems = getThreadItems()
+        val newSnapshot = threadScrollSnapshotOf()
+        val shouldScrollForIncoming = ThreadScrollHelper.shouldScrollToBottomForNewIncoming(
+            threadScrollSnapshot,
+            newSnapshot
+        )
+        threadScrollSnapshot = newSnapshot
 
         runOnUiThread {
             threadItems = latestThreadItems
             refreshMenuItems()
             getOrCreateThreadAdapter().apply {
                 val layoutManager = binding.threadMessagesList.layoutManager as LinearLayoutManager
-                val lastPosition = itemCount - 1
+                val lastPosition = latestThreadItems.lastIndex
                 val lastVisiblePosition = layoutManager.findLastVisibleItemPosition()
                 val shouldScrollToBottom =
-                    currentList.lastOrNull() != latestThreadItems.lastOrNull() &&
-                            lastPosition - lastVisiblePosition == 1
-                updateMessages(latestThreadItems, if (shouldScrollToBottom) lastPosition else -1)
+                    shouldScrollForIncoming ||
+                        (
+                            currentList.lastOrNull() != latestThreadItems.lastOrNull() &&
+                                lastPosition - lastVisiblePosition == 1
+                            )
+                updateMessages(
+                    newMessages = latestThreadItems,
+                    scrollPosition = if (shouldScrollToBottom) lastPosition else -1,
+                    smoothScroll = shouldScrollForIncoming
+                )
             }
         }
 
@@ -661,6 +676,20 @@ class ThreadActivity : SimpleActivity() {
                 addSelectedContact(contact)
             }
         }
+    }
+
+    private fun threadScrollSnapshotOf(): ThreadScrollHelper.Snapshot {
+        return ThreadScrollHelper.snapshotOf(
+            messages.map { message ->
+                ThreadScrollHelper.ScrollMessage(
+                    id = message.id,
+                    isMms = message.isMMS,
+                    date = message.date,
+                    isIncoming = message.isReceivedMessage(),
+                    isScheduled = message.isScheduled
+                )
+            }
+        )
     }
 
     private fun scrollToBottom() {
@@ -808,6 +837,7 @@ class ThreadActivity : SimpleActivity() {
             runOnUiThread {
                 threadItems = latestThreadItems
                 loadingOlderMessages = false
+                threadScrollSnapshot = threadScrollSnapshotOf()
                 getOrCreateThreadAdapter().updateMessages(latestThreadItems)
             }
         }

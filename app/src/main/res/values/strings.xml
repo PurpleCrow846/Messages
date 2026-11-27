@@ -187,4 +187,14 @@
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
     -->
+
+    <!-- Media auto-download and thread gallery -->
+    <string name="media">Media</string>
+    <string name="auto_download_media">Auto-download media to phone</string>
+    <string name="auto_download_follow_global">Follow global setting (%s)</string>
+    <string name="auto_download_always">Always auto-download</string>
+    <string name="auto_download_never">Never auto-download</string>
+    <string name="auto_download_on">On</string>
+    <string name="auto_download_off">Off</string>
+    <string name="no_media_in_thread">No media in this conversation</string>
 </resources>

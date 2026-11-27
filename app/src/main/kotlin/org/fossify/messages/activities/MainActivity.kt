@@ -59,6 +59,7 @@ import org.fossify.messages.extensions.clearAllMessagesIfNeeded
 import org.fossify.messages.extensions.clearExpiredScheduledMessages
 import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.conversationsDB
+import org.fossify.messages.extensions.applyTelephonyUnreadCounts
 import org.fossify.messages.extensions.getConversations
 import org.fossify.messages.extensions.getMessages
 import org.fossify.messages.extensions.insertOrUpdateConversation
@@ -289,7 +290,7 @@ class MainActivity : SimpleActivity() {
     private fun getCachedConversations() {
         ensureBackgroundThread {
             val conversations = try {
-                conversationsDB.getNonArchived().toMutableList() as ArrayList<Conversation>
+                applyTelephonyUnreadCounts(conversationsDB.getNonArchived())
             } catch (_: Exception) {
                 ArrayList()
             }
@@ -364,7 +365,7 @@ class MainActivity : SimpleActivity() {
                 }
             }
 
-            val allConversations = conversationsDB.getNonArchived() as ArrayList<Conversation>
+            val allConversations = applyTelephonyUnreadCounts(conversationsDB.getNonArchived())
             runOnUiThread {
                 setupConversations(allConversations)
             }
@@ -529,7 +530,7 @@ class MainActivity : SimpleActivity() {
             ensureBackgroundThread {
                 val searchQuery = "%$text%"
                 val messages = messagesDB.getMessagesWithText(searchQuery)
-                val conversations = conversationsDB.getConversationsWithText(searchQuery)
+                val conversations = applyTelephonyUnreadCounts(conversationsDB.getConversationsWithText(searchQuery))
                 if (text == lastSearchedText) {
                     showSearchResults(messages, conversations, text)
                 }

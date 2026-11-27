@@ -15,7 +15,6 @@ import org.fossify.commons.adapters.MyRecyclerViewListAdapter
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.formatDateOrTime
-import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getTextSize
 import org.fossify.commons.extensions.setupViewBackground
 import org.fossify.commons.helpers.FontHelper
@@ -26,6 +25,7 @@ import org.fossify.messages.activities.SimpleActivity
 import org.fossify.messages.databinding.ItemConversationBinding
 import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.getAllDrafts
+import org.fossify.messages.helpers.UnreadBadgeHelper
 import org.fossify.messages.models.Conversation
 
 @Suppress("LeakingThis")
@@ -175,23 +175,24 @@ abstract class BaseConversationsAdapter(
             }
 
             val isUnread = !conversation.read
-            val style = if (isUnread) {
+            val snippetStyle = if (isUnread) {
                 conversationBodyShort.alpha = 1f
                 if (conversation.isScheduled) Typeface.BOLD_ITALIC else Typeface.BOLD
             } else {
                 conversationBodyShort.alpha = 0.7f
                 if (conversation.isScheduled) Typeface.ITALIC else Typeface.NORMAL
             }
+            val nameStyle = if (conversation.isScheduled) Typeface.BOLD_ITALIC else Typeface.BOLD
             val customTypeface = FontHelper.getTypeface(activity)
-            conversationAddress.setTypeface(customTypeface, style)
-            conversationBodyShort.setTypeface(customTypeface, style)
-            conversationDate.setTypeface(customTypeface, style)
+            conversationAddress.setTypeface(customTypeface, nameStyle)
+            conversationBodyShort.setTypeface(customTypeface, snippetStyle)
+            conversationDate.setTypeface(customTypeface, snippetStyle)
 
             arrayListOf(conversationAddress, conversationBodyShort, conversationDate).forEach {
                 it.setTextColor(textColor)
             }
 
-            setupBadgeCount(unreadCountBadge, isUnread, conversation.unreadCount)
+            setupBadgeCount(unreadCountBadge, conversation.read, conversation.unreadCount)
             // at group conversations we use an icon as the placeholder, not any letter
             val placeholder = if (conversation.isGroupConversation) {
                 SimpleContactsHelper(activity).getColoredGroupIcon(conversation.title)
@@ -208,17 +209,13 @@ abstract class BaseConversationsAdapter(
         }
     }
 
-    private fun setupBadgeCount(view: TextView, isUnread: Boolean, count: Int) {
+    private fun setupBadgeCount(view: TextView, isRead: Boolean, count: Int) {
         view.apply {
-            beVisibleIf(isUnread)
-            if (isUnread) {
-                text = when {
-                    count > MAX_UNREAD_BADGE_COUNT -> "$MAX_UNREAD_BADGE_COUNT+"
-                    count == 0 -> ""
-                    else -> count.toString()
-                }
-                setTextColor(properPrimaryColor.getContrastColor())
-                background?.applyColorFilter(properPrimaryColor)
+            val label = UnreadBadgeHelper.badgeText(isRead = isRead, unreadCount = count)
+            beVisibleIf(label != null)
+            if (label != null) {
+                text = label
+                setTypeface(FontHelper.getTypeface(activity), Typeface.BOLD)
             }
         }
     }
@@ -243,7 +240,4 @@ abstract class BaseConversationsAdapter(
         }
     }
 
-    companion object {
-        private const val MAX_UNREAD_BADGE_COUNT = 99
-    }
 }

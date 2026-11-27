@@ -42,10 +42,10 @@ interface ConversationsDao {
     @Query("SELECT * FROM conversations WHERE title LIKE :text")
     fun getConversationsWithText(text: String): List<Conversation>
 
-    @Query("UPDATE conversations SET read = 1 WHERE thread_id = :threadId")
+    @Query("UPDATE conversations SET read = 1, unread_count = 0 WHERE thread_id = :threadId")
     fun markRead(threadId: Long)
 
-    @Query("UPDATE conversations SET read = 0 WHERE thread_id = :threadId")
+    @Query("UPDATE conversations SET read = 0, unread_count = CASE WHEN unread_count < 1 THEN 1 ELSE unread_count END WHERE thread_id = :threadId")
     fun markUnread(threadId: Long)
 
     @Query("UPDATE conversations SET archived = 1 WHERE thread_id = :threadId")

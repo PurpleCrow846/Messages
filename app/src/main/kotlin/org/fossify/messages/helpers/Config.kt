@@ -151,4 +151,36 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(KEEP_CONVERSATIONS_ARCHIVED, false)
         set(keepConversationsArchived) = prefs.edit()
             .putBoolean(KEEP_CONVERSATIONS_ARCHIVED, keepConversationsArchived).apply()
+
+    var autoDownloadMedia: Boolean
+        get() = prefs.getBoolean(AUTO_DOWNLOAD_MEDIA, false)
+        set(autoDownloadMedia) = prefs.edit().putBoolean(AUTO_DOWNLOAD_MEDIA, autoDownloadMedia)
+            .apply()
+
+    fun getAutoDownloadMediaOverride(threadId: Long): Boolean? {
+        val key = AUTO_DOWNLOAD_MEDIA_THREAD_PREFIX + threadId
+        if (!prefs.contains(key)) {
+            return null
+        }
+        return prefs.getBoolean(key, false)
+    }
+
+    fun setAutoDownloadMediaOverride(threadId: Long, enabled: Boolean?) {
+        val key = AUTO_DOWNLOAD_MEDIA_THREAD_PREFIX + threadId
+        if (enabled == null) {
+            prefs.edit().remove(key).apply()
+        } else {
+            prefs.edit().putBoolean(key, enabled).apply()
+        }
+    }
+
+    fun isAutoDownloadMediaEnabledForThread(threadId: Long): Boolean {
+        return AutoDownloadPolicy.isEnabled(autoDownloadMedia, getAutoDownloadMediaOverride(threadId))
+    }
+
+    var savedAutoDownloadAttachmentKeys: Set<String>
+        get() = prefs.getStringSet(SAVED_AUTO_DOWNLOAD_ATTACHMENT_KEYS, HashSet<String>())!!
+        set(savedAutoDownloadAttachmentKeys) = prefs.edit()
+            .putStringSet(SAVED_AUTO_DOWNLOAD_ATTACHMENT_KEYS, savedAutoDownloadAttachmentKeys)
+            .apply()
 }

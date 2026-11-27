@@ -1,3 +1,6 @@
+> **Unofficial Fork Notice:** This is an unofficial fork of [Fossify Messages](https://github.com/FossifyOrg/Messages) by [Fossify](https://www.fossify.org), licensed under GPLv3. All credit for the original app goes to Fossify and its contributors.  
+> **Modifications (Nov 27, 2026, PurpleCrow):** Added auto-scroll to bottom on new incoming messages, global + per-thread auto-download media to phone (per-thread overrides global), a thread Media gallery button in thread settings, bold names in the main conversation list, and a WhatsApp-style white circle unread message count badge.
+
 # Fossify Messages
 <img alt="Logo" src="graphics/icon.webp" width="120" />
 

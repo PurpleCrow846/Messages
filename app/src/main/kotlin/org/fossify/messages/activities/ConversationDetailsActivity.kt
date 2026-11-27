@@ -9,6 +9,7 @@ import android.media.RingtoneManager
 import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.res.ResourcesCompat
+import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
@@ -20,7 +21,9 @@ import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.commons.models.RadioItem
 import org.fossify.commons.models.SimpleContact
+import org.fossify.messages.R
 import org.fossify.messages.adapters.ContactsAdapter
 import org.fossify.messages.databinding.ActivityConversationDetailsBinding
 import org.fossify.messages.dialogs.RenameConversationDialog
@@ -31,7 +34,11 @@ import org.fossify.messages.extensions.getThreadParticipants
 import org.fossify.messages.extensions.messagesDB
 import org.fossify.messages.extensions.renameConversation
 import org.fossify.messages.extensions.startContactDetailsIntent
+import org.fossify.messages.helpers.AUTO_DOWNLOAD_THREAD_ALWAYS
+import org.fossify.messages.helpers.AUTO_DOWNLOAD_THREAD_FOLLOW_GLOBAL
+import org.fossify.messages.helpers.AUTO_DOWNLOAD_THREAD_NEVER
 import org.fossify.messages.helpers.THREAD_ID
+import org.fossify.messages.helpers.THREAD_TITLE
 import org.fossify.messages.models.Conversation
 
 class ConversationDetailsActivity : SimpleActivity() {
@@ -65,6 +72,7 @@ class ConversationDetailsActivity : SimpleActivity() {
                 setupTextViews()
                 setupParticipants()
                 setupCustomNotifications()
+                setupMediaSection()
             }
         }
     }
@@ -76,6 +84,7 @@ class ConversationDetailsActivity : SimpleActivity() {
 
         val primaryColor = getProperPrimaryColor()
         arrayOf(
+            binding.mediaHeading,
             binding.notificationsHeading,
             binding.conversationNameHeading,
             binding.membersHeading
@@ -175,5 +184,62 @@ class ConversationDetailsActivity : SimpleActivity() {
             }
         }
         binding.participantsRecyclerview.adapter = adapter
+    }
+
+    private fun setupMediaSection() {
+        binding.conversationMediaButton.setOnClickListener {
+            Intent(this, ThreadMediaActivity::class.java).apply {
+                putExtra(THREAD_ID, threadId)
+                putExtra(THREAD_TITLE, conversation?.title)
+                startActivity(this)
+            }
+        }
+        updateAutoDownloadMediaValue()
+        binding.conversationAutoDownloadMediaHolder.setOnClickListener {
+            showAutoDownloadOverrideDialog()
+        }
+    }
+
+    private fun currentAutoDownloadMode(): Int {
+        return when (config.getAutoDownloadMediaOverride(threadId)) {
+            true -> AUTO_DOWNLOAD_THREAD_ALWAYS
+            false -> AUTO_DOWNLOAD_THREAD_NEVER
+            null -> AUTO_DOWNLOAD_THREAD_FOLLOW_GLOBAL
+        }
+    }
+
+    private fun updateAutoDownloadMediaValue() {
+        val globalLabel = getString(
+            if (config.autoDownloadMedia) R.string.auto_download_on else R.string.auto_download_off
+        )
+        binding.conversationAutoDownloadMediaValue.text = when (currentAutoDownloadMode()) {
+            AUTO_DOWNLOAD_THREAD_ALWAYS -> getString(R.string.auto_download_always)
+            AUTO_DOWNLOAD_THREAD_NEVER -> getString(R.string.auto_download_never)
+            else -> getString(R.string.auto_download_follow_global, globalLabel)
+        }
+    }
+
+    private fun showAutoDownloadOverrideDialog() {
+        val globalLabel = getString(
+            if (config.autoDownloadMedia) R.string.auto_download_on else R.string.auto_download_off
+        )
+        val items = arrayListOf(
+            RadioItem(
+                AUTO_DOWNLOAD_THREAD_FOLLOW_GLOBAL,
+                getString(R.string.auto_download_follow_global, globalLabel)
+            ),
+            RadioItem(AUTO_DOWNLOAD_THREAD_ALWAYS, getString(R.string.auto_download_always)),
+            RadioItem(AUTO_DOWNLOAD_THREAD_NEVER, getString(R.string.auto_download_never))
+        )
+        RadioGroupDialog(this, items, currentAutoDownloadMode()) {
+            val selected = it as Int
+            val override = when (selected) {
+                AUTO_DOWNLOAD_THREAD_ALWAYS -> true
+                AUTO_DOWNLOAD_THREAD_NEVER -> false
+                else -> null
+            }
+            config.setAutoDownloadMediaOverride(threadId, override)
+            updateAutoDownloadMediaValue()
+        }
     }
 }
