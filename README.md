@@ -1,5 +1,8 @@
 > **Unofficial Fork Notice:** This is an unofficial fork of [Fossify Messages](https://github.com/FossifyOrg/Messages) by [Fossify](https://www.fossify.org), licensed under GPLv3. All credit for the original app goes to Fossify and its contributors.  
-> **Modifications (Nov 27, 2026, PurpleCrow):** Added auto-scroll to bottom on new incoming messages, global + per-thread auto-download media to phone (per-thread overrides global), a thread Media gallery button in thread settings, bold names in the main conversation list, and a WhatsApp-style white circle unread message count badge.
+> **Modifications by PurpleCrow ([PurpleCrow846](https://github.com/PurpleCrow846)):**
+> - **Nov 27, 2026:** auto-scroll to bottom on new incoming messages; global + per-thread auto-download media to phone (per-thread overrides global); a thread Media gallery button in thread settings; bold names in the main conversation list; a WhatsApp-style white circle unread message count badge.
+> - **Dec 11, 2026:** fix for conversations from bulk-imported SMS (for example from SMS Import / Export) missing from the conversation list: the date and snippet are taken from the newest real message instead of the telephony provider's `threads` row (which is overwritten with the import time), threads that have messages but cannot be listed from the `threads` table are recovered, one malformed thread no longer aborts the list, and Settings gets a "Rebuild conversation list" diagnostic.
+> - **Dec 11, 2026:** a contact page, opened by tapping the contact name in a conversation (modelled on the GrapheneOS Messaging contact page), with Make a call, Contact info and Media buttons, snooze chat (1 hour, 8 hours or 1 day), notification settings, archive/unarchive and block/unblock, plus the member list for group chats.
 
 # Fossify Messages
 <img alt="Logo" src="graphics/icon.webp" width="120" />

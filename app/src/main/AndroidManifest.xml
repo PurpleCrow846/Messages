@@ -164,6 +164,13 @@
             android:parentActivityName=".activities.ThreadActivity" />
 
         <activity
+            android:name=".activities.ContactPageActivity"
+            android:configChanges="orientation"
+            android:exported="false"
+            android:label="@string/conversation_details"
+            android:parentActivityName=".activities.ThreadActivity" />
+
+        <activity
             android:name=".activities.ThreadMediaActivity"
             android:configChanges="orientation"
             android:exported="false"
