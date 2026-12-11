@@ -364,6 +364,62 @@ fun Context.applyTelephonyUnreadCounts(
     )
 }
 
+/**
+ * Newest message of a thread, as reported by the telephony provider's per-thread conversations
+ * query (it looks at the real sms/pdu rows instead of the cached `threads` row).
+ */
+data class LatestThreadMessage(
+    val dateSeconds: Long,
+    val snippet: String,
+    val address: String,
+)
+
+/**
+ * Returns the newest message (SMS or MMS) of every thread, keyed by thread id.
+ * Unlike the `threads` table, this does not depend on `threads.date`, `threads.snippet`,
+ * `threads.message_count` or on the canonical address lookup, all of which can be wrong for
+ * messages that were inserted in bulk by an import app.
+ */
+fun Context.getLatestMessagePerThread(threadId: Long? = null): Map<Long, LatestThreadMessage> {
+    val result = HashMap<Long, LatestThreadMessage>()
+    try {
+        // the provider ignores selectionArgs for this URI, so the (numeric) id is inlined
+        val selection = if (threadId != null) "${Sms.THREAD_ID} = $threadId" else null
+        val projection = arrayOf("thread_id", "normalized_date", "body", "address")
+        contentResolver.query(Threads.CONTENT_URI, projection, selection, null, null)?.use { c ->
+            val idIndex = c.getColumnIndex("thread_id")
+            val dateIndex = c.getColumnIndex("normalized_date")
+            val bodyIndex = c.getColumnIndex("body")
+            val addressIndex = c.getColumnIndex("address")
+            if (idIndex == -1 || dateIndex == -1) {
+                return result
+            }
+
+            while (c.moveToNext()) {
+                val id = c.getLong(idIndex)
+                if (id <= 0L) {
+                    continue
+                }
+
+                val date = c.getLong(dateIndex) / 1000
+                val existing = result[id]
+                if (existing != null && existing.dateSeconds >= date) {
+                    continue
+                }
+
+                result[id] = LatestThreadMessage(
+                    dateSeconds = date,
+                    snippet = if (bodyIndex != -1) c.getString(bodyIndex).orEmpty() else "",
+                    address = if (addressIndex != -1) c.getString(addressIndex).orEmpty() else "",
+                )
+            }
+        }
+    } catch (_: Exception) {
+        // fall back to the threads table only
+    }
+    return result
+}
+
 fun Context.getConversations(
     threadId: Long? = null,
     privateContacts: ArrayList<SimpleContact> = ArrayList(),
@@ -396,6 +452,15 @@ fun Context.getConversations(
     val simpleContactHelper = SimpleContactsHelper(this)
     val blockedNumbers = getBlockedNumbers()
     val unreadMap = getUnreadCountsByThread()
+
+    // The telephony provider overwrites threads.date and threads.snippet on every insert, so
+    // after a bulk import (SMS Import / Export, SMS Backup & Restore, ...) they hold the import
+    // time and the last inserted body instead of those of the newest message. The newest real
+    // message of each thread is used to correct them, and to recover threads that the
+    // threads-table query below can not list (missing row, message_count of 0, or a recipient
+    // id that does not resolve to a number).
+    val latestByThread = getLatestMessagePerThread(threadId)
+    val handledThreadIds = HashSet<Long>()
     try {
         queryCursorUnsafe(
             uri,
@@ -404,60 +469,79 @@ fun Context.getConversations(
             selectionArgs,
             sortOrder
         ) { cursor ->
-            val id = cursor.getLongValue(Threads._ID)
-            var snippet = cursor.getStringValue(Threads.SNIPPET) ?: ""
-            if (snippet.isEmpty()) {
-                snippet = getThreadSnippet(id)
-            }
+            // a single malformed thread must never abort the whole list
+            try {
+                val id = cursor.getLongValue(Threads._ID)
+                val latest = latestByThread[id]
+                var snippet = cursor.getStringValue(Threads.SNIPPET) ?: ""
+                if (!latest?.snippet.isNullOrEmpty()) {
+                    snippet = latest!!.snippet
+                }
+                if (snippet.isEmpty()) {
+                    snippet = getThreadSnippet(id)
+                }
 
-            var date = cursor.getLongValue(Threads.DATE)
-            if (date.toString().length > 10) {
-                date /= 1000
-            }
+                var date = cursor.getLongValue(Threads.DATE)
+                if (date.toString().length > 10) {
+                    date /= 1000
+                }
+                if (latest != null && latest.dateSeconds > 0) {
+                    date = latest.dateSeconds
+                }
 
-            // drafts are stored locally they take priority over the original date
-            val draft = draftsDB.getDraftById(id)
-            if (draft != null) {
-                date = draft.date / 1000
-            }
+                // drafts are stored locally they take priority over the original date
+                val draft = draftsDB.getDraftById(id)
+                if (draft != null) {
+                    date = draft.date / 1000
+                }
 
-            val rawIds = cursor.getStringValue(Threads.RECIPIENT_IDS)
-            val recipientIds =
-                rawIds.split(" ").filter { it.areDigitsOnly() }.map { it.toInt() }.toMutableList()
-            val phoneNumbers = getThreadPhoneNumbers(recipientIds)
-            if (phoneNumbers.isEmpty() || phoneNumbers.any {
-                    isNumberBlocked(
-                        it,
-                        blockedNumbers
-                    )
-                }) {
-                return@queryCursorUnsafe
-            }
+                val rawIds = cursor.getStringValue(Threads.RECIPIENT_IDS) ?: ""
+                val recipientIds = rawIds.split(" ")
+                    .filter { it.areDigitsOnly() }
+                    .mapNotNull { it.toIntOrNull() }
+                    .toMutableList()
+                var phoneNumbers = getThreadPhoneNumbers(recipientIds)
+                if (phoneNumbers.all { it.isBlank() } && !latest?.address.isNullOrBlank()) {
+                    // the canonical address could not be resolved, use the message's own address
+                    phoneNumbers = arrayListOf(latest!!.address)
+                }
 
-            val names = getThreadContactNames(phoneNumbers, privateContacts)
-            val title = TextUtils.join(", ", names.toTypedArray())
-            val photoUri =
-                if (phoneNumbers.size == 1) simpleContactHelper.getPhotoUriFromPhoneNumber(
-                    phoneNumbers.first()
-                ) else ""
-            val isGroupConversation = phoneNumbers.size > 1
-            val read = cursor.getIntValue(Threads.READ) == 1
-            val archived =
-                if (archiveAvailable) cursor.getIntValue(Threads.ARCHIVED) == 1 else false
-            val unreadCount = if (!read) unreadMap[id] ?: 0 else 0
-            val conversation = Conversation(
-                threadId = id,
-                snippet = snippet,
-                date = date.toInt(),
-                read = read,
-                title = title,
-                photoUri = photoUri,
-                isGroupConversation = isGroupConversation,
-                phoneNumber = phoneNumbers.first(),
-                isArchived = archived,
-                unreadCount = unreadCount,
-            )
-            conversations.add(conversation)
+                if (phoneNumbers.isEmpty()) {
+                    return@queryCursorUnsafe
+                }
+
+                if (phoneNumbers.any { isNumberBlocked(it, blockedNumbers) }) {
+                    handledThreadIds.add(id)
+                    return@queryCursorUnsafe
+                }
+
+                val names = getThreadContactNames(phoneNumbers, privateContacts)
+                val title = TextUtils.join(", ", names.toTypedArray())
+                val photoUri =
+                    if (phoneNumbers.size == 1) simpleContactHelper.getPhotoUriFromPhoneNumber(
+                        phoneNumbers.first()
+                    ) else ""
+                val isGroupConversation = phoneNumbers.size > 1
+                val read = cursor.getIntValue(Threads.READ) == 1
+                val archived =
+                    if (archiveAvailable) cursor.getIntValue(Threads.ARCHIVED) == 1 else false
+                val unreadCount = if (!read) unreadMap[id] ?: 0 else 0
+                val conversation = Conversation(
+                    threadId = id,
+                    snippet = snippet,
+                    date = date.toInt(),
+                    read = read,
+                    title = title,
+                    photoUri = photoUri,
+                    isGroupConversation = isGroupConversation,
+                    phoneNumber = phoneNumbers.first(),
+                    isArchived = archived,
+                    unreadCount = unreadCount,
+                )
+                conversations.add(conversation)
+                handledThreadIds.add(id)
+            } catch (_: Exception) {
+            }
         }
     } catch (sqliteException: SQLiteException) {
         if (
@@ -473,8 +557,94 @@ fun Context.getConversations(
         showErrorToast(e)
     }
 
+    // Threads that have messages but were not listed above (see comment on latestByThread).
+    latestByThread.forEach { (id, latest) ->
+        try {
+            if (id in handledThreadIds || latest.address.isBlank()) {
+                return@forEach
+            }
+
+            val number = latest.address
+            if (isNumberBlocked(number, blockedNumbers)) {
+                return@forEach
+            }
+
+            val names = getThreadContactNames(listOf(number), privateContacts)
+            var date = latest.dateSeconds
+            val draft = draftsDB.getDraftById(id)
+            if (draft != null) {
+                date = draft.date / 1000
+            }
+
+            conversations.add(
+                Conversation(
+                    threadId = id,
+                    snippet = latest.snippet,
+                    date = date.toInt(),
+                    read = true,
+                    title = TextUtils.join(", ", names.toTypedArray()),
+                    photoUri = simpleContactHelper.getPhotoUriFromPhoneNumber(number),
+                    isGroupConversation = false,
+                    phoneNumber = number,
+                    isArchived = false,
+                    unreadCount = 0,
+                )
+            )
+        } catch (_: Exception) {
+        }
+    }
+
     conversations.sortByDescending { it.date }
     return conversations
+}
+
+/**
+ * Compares what the telephony provider holds with what the conversation list shows and returns
+ * a human readable report. Used by Settings -> "Rebuild conversation list".
+ */
+fun Context.diagnoseConversations(): String {
+    var threadRows = 0
+    var zeroCount = 0
+    var unresolvable = 0
+    val threadIds = HashSet<Long>()
+    try {
+        val projection = arrayOf(Threads._ID, Threads.MESSAGE_COUNT, Threads.RECIPIENT_IDS)
+        queryCursorUnsafe("${Threads.CONTENT_URI}?simple=true".toUri(), projection) { cursor ->
+            threadRows++
+            threadIds.add(cursor.getLongValue(Threads._ID))
+            if (cursor.getIntValue(Threads.MESSAGE_COUNT) <= 0) {
+                zeroCount++
+            }
+            val ids = (cursor.getStringValue(Threads.RECIPIENT_IDS) ?: "").split(" ")
+                .filter { it.areDigitsOnly() }.mapNotNull { it.toIntOrNull() }
+            if (getThreadPhoneNumbers(ids).all { it.isBlank() }) {
+                unresolvable++
+            }
+        }
+    } catch (_: Exception) {
+    }
+
+    val latest = getLatestMessagePerThread()
+    val withoutRow = latest.keys.count { it !in threadIds }
+    val listed = getConversations()
+    val oldest = listed.minByOrNull { it.date }?.date?.toLong()
+    val oldestText = oldest?.let {
+        org.joda.time.DateTime(it * 1000).toString("yyyy-MM-dd")
+    } ?: "-"
+    val oldestMessage = latest.values.minOfOrNull { it.dateSeconds }?.let {
+        org.joda.time.DateTime(it * 1000).toString("yyyy-MM-dd")
+    } ?: "-"
+
+    return buildString {
+        appendLine("Threads with messages (provider): ${latest.size}")
+        appendLine("Thread rows: $threadRows")
+        appendLine("Thread rows with message_count 0: $zeroCount")
+        appendLine("Thread rows with no resolvable number: $unresolvable")
+        appendLine("Threads with messages but no thread row: $withoutRow")
+        appendLine("Conversations listed: ${listed.size}")
+        appendLine("Oldest listed conversation: $oldestText")
+        append("Oldest message in a thread: $oldestMessage")
+    }
 }
 
 private fun Context.queryCursorUnsafe(

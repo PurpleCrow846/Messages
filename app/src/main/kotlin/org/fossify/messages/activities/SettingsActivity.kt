@@ -33,6 +33,7 @@ import org.fossify.messages.R
 import org.fossify.messages.databinding.ActivitySettingsBinding
 import org.fossify.messages.dialogs.ExportMessagesDialog
 import org.fossify.messages.extensions.config
+import org.fossify.messages.extensions.diagnoseConversations
 import org.fossify.messages.extensions.emptyMessagesRecycleBin
 import org.fossify.messages.extensions.messagesDB
 import org.fossify.messages.helpers.FILE_SIZE_100_KB
@@ -120,6 +121,7 @@ class SettingsActivity : SimpleActivity() {
         setupAppPasswordProtection()
         setupMessagesExport()
         setupMessagesImport()
+        setupRebuildConversations()
         updateTextColors(binding.settingsNestedScrollview)
 
         if (
@@ -147,6 +149,23 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsExportMessagesHolder.setOnClickListener {
             exportMessagesDialog = ExportMessagesDialog(this) { fileName ->
                 saveDocument.launch("$fileName.json")
+            }
+        }
+    }
+
+    private fun setupRebuildConversations() {
+        binding.settingsRebuildConversationsHolder.setOnClickListener {
+            ensureBackgroundThread {
+                val report = diagnoseConversations()
+                runOnUiThread {
+                    androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle(R.string.rebuild_conversations)
+                        .setMessage(report)
+                        .setPositiveButton(org.fossify.commons.R.string.ok) { _, _ ->
+                            refreshConversations()
+                        }
+                        .show()
+                }
             }
         }
     }
