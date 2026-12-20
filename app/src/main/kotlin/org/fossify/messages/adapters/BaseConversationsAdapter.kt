@@ -175,18 +175,17 @@ abstract class BaseConversationsAdapter(
             }
 
             val isUnread = !conversation.read
-            val snippetStyle = if (isUnread) {
+            val style = if (isUnread) {
                 conversationBodyShort.alpha = 1f
                 if (conversation.isScheduled) Typeface.BOLD_ITALIC else Typeface.BOLD
             } else {
                 conversationBodyShort.alpha = 0.7f
                 if (conversation.isScheduled) Typeface.ITALIC else Typeface.NORMAL
             }
-            val nameStyle = if (conversation.isScheduled) Typeface.BOLD_ITALIC else Typeface.BOLD
             val customTypeface = FontHelper.getTypeface(activity)
-            conversationAddress.setTypeface(customTypeface, nameStyle)
-            conversationBodyShort.setTypeface(customTypeface, snippetStyle)
-            conversationDate.setTypeface(customTypeface, snippetStyle)
+            conversationAddress.setTypeface(customTypeface, style)
+            conversationBodyShort.setTypeface(customTypeface, style)
+            conversationDate.setTypeface(customTypeface, style)
 
             arrayListOf(conversationAddress, conversationBodyShort, conversationDate).forEach {
                 it.setTextColor(textColor)

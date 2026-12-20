@@ -144,14 +144,6 @@ class Config(context: Context) : BaseConfig(context) {
 
     fun getSnoozeUntil(threadId: Long): Long = prefs.getLong("snooze_until_$threadId", 0L)
 
-    fun setSnoozeUntil(threadId: Long, untilMillis: Long) {
-        if (untilMillis <= 0L) {
-            prefs.edit().remove("snooze_until_$threadId").apply()
-        } else {
-            prefs.edit().putLong("snooze_until_$threadId", untilMillis).apply()
-        }
-    }
-
     var lastBlockedKeywordExportPath: String
         get() = prefs.getString(LAST_BLOCKED_KEYWORD_EXPORT_PATH, "")!!
         set(lastBlockedNumbersExportPath) = prefs.edit()

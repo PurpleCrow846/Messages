@@ -46,7 +46,7 @@ class NotificationHelper(private val context: Context) {
         sender: String?,
         alertOnlyOnce: Boolean = false
     ) {
-        // chat snoozed from the contact page: keep the message, skip the notification
+        // chat snoozed from the earlier contact page: keep the message, skip the notification
         if (!alertOnlyOnce && context.config.getSnoozeUntil(threadId) > System.currentTimeMillis()) {
             return
         }

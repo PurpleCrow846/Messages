@@ -221,15 +221,6 @@ class ThreadActivity : SimpleActivity() {
     private var allMessagesFetched = false
     private var isJumpingToMessage = false
     private var isRecycleBin = false
-
-    // the contact page asks this thread to close after the chat was archived or blocked
-    private val contactPageLauncher = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == RESULT_FIRST_USER) {
-            finish()
-        }
-    }
     private var isLaunchedFromShortcut = false
     private var threadScrollSnapshot: ThreadScrollHelper.Snapshot? = null
 
@@ -262,7 +253,7 @@ class ThreadActivity : SimpleActivity() {
         )
         setupMessagingEdgeToEdge()
         setupMaterialScrollListener(null, binding.threadAppbar)
-        setupContactPageShortcut()
+        setupConversationDetailsShortcut()
 
         val extras = intent.extras
         if (extras == null) {
@@ -392,15 +383,13 @@ class ThreadActivity : SimpleActivity() {
         }
     }
 
-    // tapping the contact name in the toolbar opens the contact page (like GrapheneOS Messaging)
-    private fun setupContactPageShortcut() {
+    // tapping the contact name in the toolbar opens the conversation details
+    private fun setupConversationDetailsShortcut() {
         binding.threadToolbar.setOnClickListener {
             if (isRecycleBin || participants.isEmpty() || threadId == 0L) {
                 return@setOnClickListener
             }
-            contactPageLauncher.launch(
-                Intent(this, ContactPageActivity::class.java).putExtra(THREAD_ID, threadId)
-            )
+            launchConversationDetails(threadId)
         }
     }
 
