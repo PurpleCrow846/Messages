@@ -4,6 +4,7 @@
 > - **Dec 11, 2026:** fix for conversations from bulk-imported SMS (for example from SMS Import / Export) missing from the conversation list: the date and snippet are taken from the newest real message instead of the telephony provider's `threads` row (which is overwritten with the import time), threads that have messages but cannot be listed from the `threads` table are recovered, one malformed thread no longer aborts the list, and Settings gets a "Rebuild conversation list" diagnostic.
 > - **Dec 11, 2026:** a contact page, opened by tapping the contact name in a conversation (modelled on the GrapheneOS Messaging contact page), with Make a call, Contact info and Media buttons, snooze chat (1 hour, 8 hours or 1 day), notification settings, archive/unarchive and block/unblock, plus the member list for group chats.
 > - **Dec 20, 2026:** tapping the contact name at the top of a conversation now opens the conversation details (the same screen as the overflow menu's "Conversation details"), replacing the contact page added on Dec 11, 2026; restored the upstream font weight of contact names in the conversation list, so names are bold only for unread conversations again (the unread count badge is unchanged).
+> - **Dec 25, 2026:** added opt-in `RELEASE_APP_ID_SUFFIX` Gradle property support for publishing R8-optimized, non-debuggable release APKs, and changed the debug build's launcher name from `Messages_debug` to `Messages`.
 
 # Fossify Messages
 <img alt="Logo" src="graphics/icon.webp" width="120" />
